@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Scope · 社媒采集系统</title>
+<link rel="stylesheet" href="/static/style.css?v=2.8" />
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">S</div>
+      <div>
+        <div class="brand-name">Scope</div>
+        <div class="brand-sub">TikTok · Instagram 采集</div>
+      </div>
+    </div>
+
+    <nav class="nav">
+      <button class="nav-item" data-view="dashboard">
+        <span class="ico">◧</span> 概览
+      </button>
+      <button class="nav-item" data-view="collect">
+        <span class="ico">＋</span> 新建采集
+      </button>
+      <button class="nav-item" data-view="data">
+        <span class="ico">☰</span> 数据看板
+      </button>
+      <button class="nav-item" data-view="registry">
+        <span class="ico">⬡</span> 节点管理
+      </button>
+      <button class="nav-item" data-view="settings">
+        <span class="ico">⚙</span> 设置
+      </button>
+    </nav>
+
+    <div class="side-foot">
+      <div class="status-line"><span class="dot" id="dot-proxy"></span><span id="txt-proxy">代理检测中…</span></div>
+      <div class="status-line"><span class="dot" id="dot-ig"></span><span id="txt-ig">IG 登录态检测中…</span></div>
+      <div class="side-tip">数据落本地 SQLite，视频存在 out/media</div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <h1 id="page-title">概览</h1>
+        <p id="page-sub" class="sub">抓取 · 下载 · 分析，一条流水线</p>
+      </div>
+      <div class="top-actions">
+        <button class="conn-pill" id="conn-pill" type="button" title="点击进入节点管理">
+          <span class="conn-dot"></span><span id="conn-text">注册中心检测中…</span>
+        </button>
+        <a class="btn ghost" href="/api/export?fmt=xlsx" download>导出 Excel</a>
+        <button class="btn primary" id="btn-new">新建采集</button>
+      </div>
+    </header>
+
+    <!-- ============================ 概览 -->
+    <section class="view" id="view-dashboard">
+      <div class="kpis" id="kpis"></div>
+
+      <div class="grid-2">
+        <div class="panel">
+          <div class="panel-head">
+            <h2>分品牌表现</h2>
+            <span class="hint">按播放量排序</span>
+          </div>
+          <div id="brand-bars" class="bars"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head">
+            <h2>最近任务</h2>
+            <span class="hint">点击查看日志</span>
+          </div>
+          <div id="recent-jobs" class="job-list"></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h2>播放量 Top 10</h2>
+          <button class="link" data-view="data">全部数据 →</button>
+        </div>
+        <div class="top-grid" id="top-videos"></div>
+      </div>
+    </section>
+
+    <!-- ============================ 采集 -->
+    <section class="view" id="view-collect">
+      <div class="grid-collect">
+        <div class="panel">
+          <div class="panel-head">
+            <h2>粘贴链接</h2>
+            <div class="grow"></div>
+            <span class="hint">一行一个，支持「品牌 | 链接」</span>
+            <button class="btn ghost sm-btn" id="btn-import" type="button">从表格导入</button>
+            <input type="file" id="import-file" accept=".csv,.xlsx,.xlsm,.txt" hidden />
+          </div>
+          <div class="import-note" id="import-note" hidden></div>
+          <textarea id="links" spellcheck="false" placeholder="DEMO-A | https://www.tiktok.com/@tiktok
+https://www.instagram.com/instagram/
+DEMO-B | https://www.tiktok.com/@khaby.lame"></textarea>
+          <div class="row">
+            <label class="field">
+              <span>统一分组</span>
+              <input id="brand" placeholder="留空则用链接前缀" />
+            </label>
+            <label class="field sm">
+              <span>每个主页作品数</span>
+              <input id="videos" type="number" value="12" min="1" max="100" />
+            </label>
+            <label class="field sm">
+              <span>每作品评论数</span>
+              <input id="comments" type="number" value="20" min="0" max="200" />
+            </label>
+          </div>
+          <div class="row toggles">
+            <label class="check"><input type="checkbox" id="download" checked /> 下载视频本体</label>
+            <label class="check"><input type="checkbox" id="thumb" checked /> 保存封面</label>
+            <div class="grow"></div>
+            <button class="btn primary" id="btn-run">开始采集</button>
+          </div>
+          <div class="tipbox">
+            TikTok 主页扫描有风控，任务之间会自动留 25s 间隔；一个主页 12 条约需 1–2 分钟。
+          </div>
+        </div>
+
+        <div class="panel" id="run-panel">
+          <div class="panel-head">
+            <h2 id="run-title">运行状态</h2>
+            <div class="grow"></div>
+            <span class="hint" id="run-scope">本机</span>
+            <span class="hint" id="run-id">—</span>
+          </div>
+          <div class="progress"><div class="bar" id="run-bar"></div></div>
+          <div class="run-meta"><span id="run-status">暂无运行中的任务</span><span id="run-count"></span></div>
+          <!-- 分片：集群形态下才出现。整单 120/3000 说明不了问题，
+               得知道是三台各跑 40 还是一台跑 120、两台在睡。 -->
+          <div class="shards" id="run-shards" hidden></div>
+          <div class="targets" id="run-targets"></div>
+          <div class="log-tools" id="log-tools" hidden>
+            <select id="run-node-filter"><option value="">全部节点</option></select>
+            <span class="hint" id="run-log-note"></span>
+          </div>
+          <div class="log" id="run-log"><div class="log-empty">提交任务后，这里会实时输出采集日志。</div></div>
+          <div class="row" style="margin-top:10px">
+            <button class="btn ghost sm-btn" id="btn-cancel" disabled>取消任务</button>
+            <div class="grow"></div>
+            <button class="btn ghost sm-btn" id="btn-go-data">查看数据 →</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================ 数据 -->
+    <section class="view" id="view-data">
+      <div class="filters">
+        <input id="f-q" placeholder="搜索账号 / 文案 / 分组" />
+        <select id="f-platform">
+          <option value="">全部平台</option>
+          <option value="tiktok">TikTok</option>
+          <option value="instagram">Instagram</option>
+        </select>
+        <select id="f-brand"><option value="">全部分组</option></select>
+        <select id="f-sort">
+          <option value="play_count">按播放量</option>
+          <option value="like_count">按点赞</option>
+          <option value="comment_count">按评论数</option>
+          <option value="engagement_rate">按互动率</option>
+          <option value="published_ts">按发布时间</option>
+          <option value="scraped_at">按抓取时间</option>
+        </select>
+        <label class="check small"><input type="checkbox" id="f-media" /> 只看已下载</label>
+        <div class="tools">
+          <button class="btn ghost sm-btn" id="btn-backfill">补下视频</button>
+          <button class="btn ghost sm-btn" id="btn-cmts">补抓评论</button>
+          <button class="btn ghost sm-btn" id="btn-verify">检查下载</button>
+        </div>
+        <div class="grow"></div>
+        <span class="hint" id="data-count"></span>
+      </div>
+
+      <div class="verify-box" id="verify-box" hidden>
+        <div class="vb-head">
+          <b>下载检查</b>
+          <span class="vb-sum" id="vb-sum"></span>
+          <div class="grow"></div>
+          <button class="btn ghost sm-btn" id="vb-close">关闭</button>
+        </div>
+        <div class="vb-body" id="vb-body"></div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="tbl">
+          <thead>
+            <tr>
+              <th style="width:64px">封面</th>
+              <th>账号 / 分组</th>
+              <th class="num">播放</th>
+              <th class="num">点赞</th>
+              <th class="num">评论</th>
+              <th class="num">互动率</th>
+              <th>发布时间</th>
+              <th>视频</th>
+            </tr>
+          </thead>
+          <tbody id="data-body"></tbody>
+        </table>
+        <div class="empty" id="data-empty" hidden>没有匹配的数据，先去「新建采集」抓一批。</div>
+      </div>
+      <div class="row center">
+        <button class="btn ghost" id="btn-more">加载更多</button>
+      </div>
+    </section>
+
+    <!-- ============================ 节点管理（数据来自注册中心） -->
+    <section class="view" id="view-registry">
+      <div class="panel setup-card" id="reg-setup" hidden></div>
+      <div class="reg-conn" id="reg-conn" hidden></div>
+
+      <div class="kpis kpis-reg" id="reg-kpis"></div>
+
+      <div class="grid-reg">
+        <div class="panel">
+          <div class="panel-head">
+            <h2>节点列表</h2>
+            <span class="hint" id="reg-count">—</span>
+          </div>
+          <div class="reg-toolbar">
+            <button class="btn ghost sm-btn" id="btn-nodes">刷新</button>
+            <label class="check small"><input type="checkbox" id="reg-auto" checked /> 每 8 秒自动刷新</label>
+            <button class="btn ghost sm-btn" id="btn-drop-off" type="button">清理失联</button>
+            <div class="grow"></div>
+            <span class="hint" id="reg-lease">—</span>
+          </div>
+          <div id="n-list" class="node-list"></div>
+            <div class="tipbox reg-tip">
+            <b>节点怎么来</b>：任意一台 Windows 机器执行一次
+            <code>python agent.py --server … --token … --node-id xxx</code>，
+            地址填上面那个「节点接入地址」即可，不需要知道注册中心的存在；
+            之后只需要在管理端改配置，15 秒内生效。<br>
+            <b>出口留空</b> = 按「共享出口池」的下发方式继承（整池 / 按节点均分）；
+            <b>停用</b>只表示不再领新任务，手上正在跑的会先跑完。
+          </div>
+        </div>
+
+        <div class="reg-side">
+          <div class="panel">
+            <div class="panel-head"><h2>接入信息</h2><span class="hint">新机器用这组参数注册</span></div>
+            <div class="kv"><span>运行模式</span><b id="n-mode">—</b></div>
+            <div class="kv"><span>本机节点 ID</span><b id="n-id">—</b></div>
+            <div class="kv"><span>节点接入地址</span><b id="r-server">—</b></div>
+            <div class="kv" id="row-api" hidden><span>业务端地址</span><b id="r-api">—</b></div>
+            <div class="kv"><span>接入令牌</span><b class="token-row">
+              <code id="r-token">—</code>
+              <button class="mini-btn" id="btn-token-show" type="button">显示</button>
+              <button class="mini-btn" id="btn-token-copy" type="button">复制</button>
+            </b></div>
+            <div class="kv"><span>共享出口池</span><b id="r-default">—</b></div>
+            <div class="row" style="margin-top:10px">
+              <button class="btn ghost sm-btn" id="btn-setup-edit" type="button">修改地址 / 令牌 / 出口池</button>
+              <a class="btn ghost sm-btn" id="r-open" href="#" target="_blank" rel="noopener">打开注册中心</a>
+            </div>
+            <div class="row" style="margin-top:10px">
+              <input id="reg-new-id" placeholder="新节点名，如 win-02" style="flex:1" />
+              <button class="btn primary" id="btn-add-node">复制启动命令</button>
+            </div>
+            <div class="row" style="margin-top:8px">
+              <button class="btn ghost sm-btn" id="btn-bundle-new" type="button">下载一键部署包</button>
+              <span class="hint">解压 → 装依赖 → 双击，节点名取上面的输入框</span>
+            </div>
+            <div class="tipbox" style="margin-top:12px">
+              令牌等同于「允许入队执行」的钥匙，只在内网分发，别贴到公开群里。<br>
+              <b>跨机已经通了</b>：任务与结果都走 HTTP，原片下完自动推回服务端，
+              别的机器不需要数据库，也不需要共享盘。
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head"><h2>共享出口池</h2><span class="hint" id="reg-pool-mode">—</span></div>
+            <div id="reg-pool" class="pool-list"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head"><h2 id="n-q-title">本机出口与队列</h2><span class="hint" id="n-exits">—</span></div>
+            <div class="kv"><span>队列</span><b id="n-queue">—</b></div>
+            <div id="reg-exits"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================ 设置 -->
+    <section class="view" id="view-settings">
+      <div class="grid-2">
+        <div class="panel" id="panel-net">
+          <div class="panel-head"><h2>网络与节奏</h2><span class="hint" id="net-hint"></span></div>
+          <label class="field"><span>单条代理（留空走直连）</span>
+            <input id="s-proxy" placeholder="http://127.0.0.1:7897" />
+          </label>
+          <label class="field"><span>出口池（多条，逗号或换行分隔）</span>
+            <textarea id="s-proxy-pool" rows="3" placeholder="http://user:pass@1.2.3.4:8000&#10;http://user:pass@5.6.7.8:8000"></textarea>
+          </label>
+          <label class="field"><span>主页间隔（秒）</span>
+            <input id="s-delay" type="number" step="1" min="0" max="300" />
+          </label>
+          <label class="check" style="margin:12px 0"><input type="checkbox" id="s-headless" /> 后台无头运行（关闭可看到浏览器窗口）</label>
+          <button class="btn primary" id="btn-save-settings">保存设置</button>
+          <div class="tipbox" id="net-tip" style="margin-top:12px">
+            出口池填了就以池为准：每个账号只走一个出口，失败的出口冷却 3 分钟并自动换下一个。
+            只有一个出口时行为和以前完全一样。<br>
+            这里是<b>本机全局默认</b>。单台机器的出口、启停、接入令牌在左侧「<b>节点管理</b>」里管。
+          </div>
+        </div>
+
+        <div class="panel" id="panel-logon">
+          <div class="panel-head"><h2>登录态</h2><span class="hint">IG 需登录；TikTok 评论免登录</span></div>
+          <div class="kv"><span>Instagram</span><b id="s-ig">—</b></div>
+          <div class="kv"><span>TikTok</span><b id="s-tt">—</b></div>
+          <div class="row" style="margin-top:14px">
+            <button class="btn ghost" data-login="instagram">打开 IG 登录窗口</button>
+            <button class="btn ghost" data-login="tiktok">打开 TikTok 登录窗口</button>
+          </div>
+          <div class="tipbox" style="margin-top:14px">
+            登录窗口是真实 Chrome，登录完直接关闭窗口，cookie 会写进 sessions/ 供抓取复用。<br>
+            <b>TikTok 评论已经不需要登录</b>：系统在浏览器上下文里直连官方评论接口，能翻页取真实评论。
+            TikTok 桌面端的“扫码 / 邮箱密码”只影响你自己刷推荐流，抓数据用不上。<br>
+            <b>IG 的播放量与评论依赖登录态</b>，上面的 IG 状态显示“已登录”即可。
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><h2>管理端登录</h2>
+          <span class="hint" id="a-state">—</span></div>
+        <div class="row" style="gap:10px;align-items:flex-end;flex-wrap:wrap;margin-top:4px">
+          <label class="field" style="flex:1;min-width:170px"><span>当前密码</span>
+            <input id="a-old" type="password" autocomplete="current-password" />
+          </label>
+          <label class="field" style="flex:1;min-width:170px"><span>新密码（至少 8 位）</span>
+            <input id="a-new" type="password" autocomplete="new-password" />
+          </label>
+          <button class="btn primary" id="btn-pw" type="button">改密码</button>
+        </div>
+        <div class="tipbox" style="margin-top:12px">
+          改完密码，其它设备上的会话<b>立刻失效</b>，需要重新登录（30 天免登录）。<br>
+          只有管理端 8777 要登录；采集节点走 8779 的令牌，不受影响。忘了密码就删
+          <code>out/auth.json</code> 再重启。
+        </div>
+        <div class="row" style="margin-top:12px"><a class="btn ghost" href="/logout">退出登录</a></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><h2>运行环境</h2></div>
+        <div class="kv"><span>数据目录</span><b id="s-out">—</b></div>
+        <div class="kv"><span>媒体占用</span><b id="s-disk">—</b></div>
+        <div class="kv"><span>数据库</span><b>out/system.db</b></div>
+        <div class="kv"><span>前端版本</span><b id="s-build">—</b></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><h2 id="h-title">本机健康</h2>
+          <span class="hint" id="h-hint">重启不会丢任务，未跑完的会自动续跑</span></div>
+        <div class="kv"><span>服务状态</span><b id="h-state">—</b></div>
+        <div class="kv"><span>数据库 / 设备剩余空间</span><b id="h-db">—</b></div>
+        <div class="kv"><span>采集队列</span><b id="h-worker">—</b></div>
+        <div class="kv"><span>数据缺口</span><b id="h-gaps">—</b></div>
+        <div class="kv"><span>日志文件</span><b>out/logs/app.log</b></div>
+        <button class="btn ghost" id="btn-health" style="margin-top:12px">刷新健康状态</button>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><h2>OSS 异地备份</h2>
+          <span class="hint">本地是主存储，云端只存第二份</span></div>
+        <div class="kv"><span>配置</span><b id="o-cfg">—</b></div>
+        <div class="kv"><span>备份进度</span><b id="o-prog">—</b></div>
+        <div class="kv"><span>已备份体积</span><b id="o-bytes">—</b></div>
+        <div class="row" style="margin-top:12px">
+          <button class="btn primary" id="btn-oss-backup">备份一批到 OSS</button>
+          <button class="btn ghost" id="btn-oss-probe">连通性自检</button>
+        </div>
+        <div class="tipbox" style="margin-top:12px">
+          播放始终读本地磁盘（快且不花流量），OSS 只做异地副本：机器挂了、盘坏了还能把原片拿回来。
+          任务跑完会自动补一批，失败不影响采集，明细在 <code>oss_*</code> 字段里。
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- 详情抽屉 -->
+<div class="drawer-mask" id="drawer-mask" hidden></div>
+<aside class="drawer" id="drawer" hidden>
+  <div class="drawer-head">
+    <div>
+      <div class="drawer-title" id="d-title">作品详情</div>
+      <div class="hint" id="d-sub"></div>
+    </div>
+    <button class="icon-btn" id="d-close">✕</button>
+  </div>
+  <div class="drawer-body" id="d-body"></div>
+</aside>
+
+<!-- 节点抽屉：管理端永远打不开客户端的 8791（那只绑回环），
+     所以「这台机器刚才在干嘛」必须由服务端用库里的日志和租约来回答。 -->
+<div class="drawer-mask" id="n-mask" hidden></div>
+<aside class="drawer" id="n-drawer" hidden>
+  <div class="drawer-head">
+    <div>
+      <div class="drawer-title" id="nd-title">节点</div>
+      <div class="hint" id="nd-sub"></div>
+    </div>
+    <button class="icon-btn" id="nd-close">✕</button>
+  </div>
+  <div class="drawer-body" id="nd-body"></div>
+</aside>
+
+<div class="toast" id="toast" hidden></div>
+<script src="/static/app.js?v=2.8"></script>
+</body>
+</html>

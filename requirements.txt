@@ -1,0 +1,19 @@
+# 核心（务必先装）
+fastapi>=0.110
+uvicorn>=0.27
+requests>=2.32
+PyYAML>=6.0
+openpyxl>=3.1
+# 远端节点上传原片/封面走 multipart，FastAPI 需要它
+python-multipart>=0.0.9
+
+# TikTok：Playwright + 签名，需额外执行 python -m playwright install chromium
+TikTokApi>=7.0.0
+playwright>=1.48
+
+# Instagram
+instagrapi>=2.1
+yt-dlp>=2025.1.1
+
+# OSS 异地备份（可选，未配置则自动跳过）
+oss2>=2.18

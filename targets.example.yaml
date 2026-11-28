@@ -1,0 +1,30 @@
+# 目标清单示例：按品牌分组
+#
+# 用法：复制本文件为 targets.yaml，把下面换成自己的清单。
+#   cp targets.example.yaml targets.yaml      # macOS / Linux
+#   copy targets.example.yaml targets.yaml    # Windows
+# targets.yaml 已在 .gitignore 里，不会被提交，真实清单不会外泄。
+#
+# 字段说明：
+#   platform: instagram | tiktok
+#   主页类链接会抓取该账号最近 videos_per_profile 条作品
+#   也支持单条视频 / Reel 链接
+#
+# 下面是各平台的官方公开账号，仅作占位，可以直接替换。
+
+groups:
+  - brand: DEMO-A
+    platform: instagram
+    links:
+      - https://www.instagram.com/instagram/
+
+  - brand: DEMO-B
+    platform: tiktok
+    links:
+      - https://www.tiktok.com/@tiktok
+      - https://www.tiktok.com/@khaby.lame
+
+  - brand: DEMO-C
+    platform: tiktok
+    links:
+      - https://www.tiktok.com/@tiktok_latam

@@ -1,0 +1,42 @@
+# ---- 配置与凭据（绝对不能提交）----
+.env
+.env.local
+*.pem
+*.key
+sessions/
+
+# 运行期产物：数据库、auth.json、初始密码、日志、截图
+out/
+out_*/
+
+# 真实采集清单（含客户/竞品账号），仓库里只放 targets.example.yaml
+targets.yaml
+
+# ---- 采集产物 ----
+media/
+output/
+*.mp4
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.checkpoint.jsonl
+
+# ---- 数据库与日志 ----
+*.db
+*.sqlite
+*.sqlite3
+*.log
+logs/
+
+# ---- 编辑器与系统 ----
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+desktop.ini
