@@ -19,6 +19,24 @@ copy targets.example.yaml targets.yaml    # Windows
 
 ---
 
+## 界面一览
+
+> 截图中的数据为演示数据，品牌名与账号均已替换。
+
+| 概览 | 新建采集 |
+|---|---|
+| ![概览](docs/screenshots/01-dashboard.png) | ![新建采集](docs/screenshots/02-collect.png) |
+
+| 数据看板 | 节点管理 |
+|---|---|
+| ![数据看板](docs/screenshots/03-data.png) | ![节点管理](docs/screenshots/04-nodes.png) |
+
+| 注册中心（8778，只读） | 采集节点本机页（8791，只读） |
+|---|---|
+| ![注册中心](docs/screenshots/05-registry.png) | ![采集节点本机页](docs/screenshots/06-node-local.png) |
+
+---
+
 ## 0. 先跑 Web 系统
 
 ```bash
